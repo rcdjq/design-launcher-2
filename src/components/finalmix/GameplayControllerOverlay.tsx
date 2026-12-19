@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Move, Eye, EyeOff } from 'lucide-react';
+import { Move, Eye, EyeOff, Settings } from 'lucide-react';
 import {
   GAMEPLAY_SCENES,
   GameplaySceneId,
@@ -8,6 +8,7 @@ import {
   PadButtonConfig,
   PadButtonId,
 } from '../../data/virtualPadLayouts';
+import { launcherAudio } from '../../utils/launcherAudio';
 
 interface GameplayControllerOverlayProps {
   sceneId: GameplaySceneId;
@@ -22,8 +23,13 @@ interface GameplayControllerOverlayProps {
   onToggleShowHudZones: () => void;
   showThumbArcs: boolean;
   showRightStick: boolean;
+  virtualPadEnabled: boolean;
   opacity: number; // 20 - 100
   scale: number; // 0.75 - 1.25
+  aspectRatio: '4:3' | '16:9';
+  rendererBackend: 'vulkan' | 'opengl';
+  resolutionScale: 1 | 2 | 3;
+  onOpenInGameSettings: () => void;
 }
 
 const FACE_COLORS: Record<'triangle' | 'circle' | 'square' | 'cross', { border: string; text: string; activeBg: string }> = {
@@ -62,8 +68,13 @@ export const GameplayControllerOverlay: React.FC<GameplayControllerOverlayProps>
   onToggleShowHudZones,
   showThumbArcs,
   showRightStick,
+  virtualPadEnabled,
   opacity,
   scale,
+  aspectRatio,
+  rendererBackend,
+  resolutionScale,
+  onOpenInGameSettings,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const draggingRef = useRef<{ id: PadButtonId; pointerId: number } | null>(null);
@@ -147,6 +158,12 @@ export const GameplayControllerOverlay: React.FC<GameplayControllerOverlayProps>
     e.stopPropagation();
     onSelectButton(cfg.id);
     setPressed(cfg.id, true);
+
+    if (cfg.id === 'start') {
+      launcherAudio.playSelect();
+      onOpenInGameSettings();
+      return;
+    }
 
     if (cfg.id === 'l1') {
       flashFeedback('L1 ditahan · Mode Shortcuts aktif (Reflera / Fira / Blizzara / Thundara)');
@@ -469,13 +486,15 @@ export const GameplayControllerOverlay: React.FC<GameplayControllerOverlayProps>
       onPointerUp={handleEditPointerUp}
       className="relative flex-1 overflow-hidden bg-[#000000] select-none"
     >
-      {/* Real Uploaded YouTube Gameplay Screenshot */}
+      {/* Real Uploaded YouTube Gameplay Screenshot with live 4:3 vs 16:9 framing */}
       <img
         src={activeScene.imageUrl}
         alt={activeScene.label}
         referrerPolicy="no-referrer"
         draggable={false}
-        className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
+        className={`absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none transition-transform duration-300 ${
+          aspectRatio === '16:9' ? 'scale-x-[1.28]' : 'scale-x-100'
+        }`}
       />
 
       {/* Ergonomic Thumb-Reach Arcs (Optional Visual Guide) */}
@@ -541,14 +560,17 @@ export const GameplayControllerOverlay: React.FC<GameplayControllerOverlayProps>
       )}
 
       {/* In-Frame Minimal Top Utility Bar (Centered in Empty Dark Zone) */}
-      <div className="absolute top-1.5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 rounded-lg bg-[#060A18]/80 backdrop-blur-md border border-[#1B274D] px-1.5 py-0.5 shadow-lg">
+      <div className="absolute top-1.5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 rounded-lg bg-[#060A18]/85 backdrop-blur-md border border-[#1B274D] px-1.5 py-0.5 shadow-lg">
         {GAMEPLAY_SCENES.map((scene) => {
           const active = scene.id === sceneId;
           return (
             <button
               key={scene.id}
               type="button"
-              onClick={() => onSceneChange(scene.id)}
+              onClick={() => {
+                launcherAudio.playSelect();
+                onSceneChange(scene.id);
+              }}
               className={`px-1.5 py-0.5 rounded text-[9px] font-medium whitespace-nowrap transition-colors ${
                 active
                   ? 'bg-[#E6B95C] text-[#03060F] font-semibold'
@@ -562,7 +584,10 @@ export const GameplayControllerOverlay: React.FC<GameplayControllerOverlayProps>
         <span className="w-px h-3 bg-[#1B274D] mx-0.5" aria-hidden="true" />
         <button
           type="button"
-          onClick={() => onToggleEditMode(!editMode)}
+          onClick={() => {
+            launcherAudio.playToggle();
+            onToggleEditMode(!editMode);
+          }}
           className={`px-1.5 py-0.5 rounded text-[9px] font-medium whitespace-nowrap flex items-center gap-1 transition-colors ${
             editMode
               ? 'bg-[#4E3A7E] text-[#F4F6FC]'
@@ -571,11 +596,14 @@ export const GameplayControllerOverlay: React.FC<GameplayControllerOverlayProps>
           title="Geser posisi tombol langsung"
         >
           <Move className="w-2.5 h-2.5" />
-          <span>{editMode ? 'Edit On' : 'Edit'}</span>
+          <span>{editMode ? 'Selesai' : 'Edit'}</span>
         </button>
         <button
           type="button"
-          onClick={onToggleShowHudZones}
+          onClick={() => {
+            launcherAudio.playToggle();
+            onToggleShowHudZones();
+          }}
           className={`px-1 py-0.5 rounded text-[9px] transition-colors ${
             showHudZones ? 'text-[#F27A82]' : 'text-[#A3B0D4] hover:text-[#F4F6FC]'
           }`}
@@ -584,14 +612,29 @@ export const GameplayControllerOverlay: React.FC<GameplayControllerOverlayProps>
         >
           {showHudZones ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
         </button>
+        <span className="w-px h-3 bg-[#1B274D] mx-0.5" aria-hidden="true" />
+        <button
+          type="button"
+          onClick={() => {
+            launcherAudio.playSelect();
+            onOpenInGameSettings();
+          }}
+          className="px-2 py-0.5 rounded bg-[#E6B95C] text-[#03060F] text-[9px] font-bold whitespace-nowrap flex items-center gap-1 hover:bg-[#F0CA74] transition-colors"
+          title="Buka Settings saat bermain"
+        >
+          <Settings className="w-2.5 h-2.5" />
+          <span>Settings</span>
+        </button>
       </div>
 
-      {/* Render All Virtual PS2 Controls */}
-      {PAD_BUTTON_ORDER.map((id) => renderControl(id))}
+      {/* Render All Virtual PS2 Controls when enabled */}
+      {virtualPadEnabled && PAD_BUTTON_ORDER.map((id) => renderControl(id))}
 
       {/* Subtle Bottom Center Live Input / Edit Readout */}
-      <div className="pointer-events-none absolute bottom-1.5 left-1/2 -translate-x-1/2 z-30 max-w-[300px] truncate rounded-md bg-[#03060F]/75 backdrop-blur-sm border border-[#1B274D]/80 px-2.5 py-0.5 text-[9.5px] font-mono-kh text-[#F4F6FC]/90">
-        {activeFeedback}
+      <div className="pointer-events-none absolute bottom-1.5 left-1/2 -translate-x-1/2 z-30 max-w-[340px] truncate rounded-md bg-[#03060F]/80 backdrop-blur-sm border border-[#1B274D]/80 px-2.5 py-0.5 text-[9.5px] font-mono-kh text-[#F4F6FC]/90">
+        {!virtualPadEnabled
+          ? `VirtualPad Mati · ${resolutionScale}x ${rendererBackend.toUpperCase()} · ${aspectRatio}`
+          : activeFeedback}
       </div>
     </div>
   );

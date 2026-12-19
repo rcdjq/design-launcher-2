@@ -15,7 +15,7 @@ export default function App() {
           <div className="flex items-center gap-3 min-w-0">
             <CrownKeyholeEmblem size={28} className="shrink-0" />
             <span className="font-display-kh text-lg font-semibold tracking-wide text-[#F4F6FC] whitespace-nowrap truncate">
-              Final Mix PS2 Player
+              Kingdom Hearts Final Mix
             </span>
           </div>
 

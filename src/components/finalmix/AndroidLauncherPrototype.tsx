@@ -13,19 +13,24 @@ import {
   Sparkles,
   Upload,
   Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import {
   FINAL_MIX_ASSETS,
   VerifiedPlaySettings,
 } from '../../data/finalMixDesignSystem';
+import { Jk02CalibrationSettings } from '../../data/jk02Calibration';
 import { CrownKeyholeEmblem } from './CrownKeyholeEmblem';
 import { GameplayControllerOverlay } from './GameplayControllerOverlay';
+import { InGameSettingsModal, InGameSettingsTab } from './InGameSettingsModal';
 import {
   GameplaySceneId,
   PadButtonConfig,
   PadButtonId,
+  PadPresetId,
 } from '../../data/virtualPadLayouts';
+import { launcherAudio } from '../../utils/launcherAudio';
 
 export type AndroidScreen = 'launcher' | 'settings' | 'about' | 'gameplay';
 
@@ -41,6 +46,8 @@ interface AndroidLauncherPrototypeProps {
   soraImageUrl: string | null;
   onUploadSoraImage: (file: File) => void;
   onClearSoraImage: () => void;
+  padPresetId: PadPresetId;
+  onSelectPadPreset: (preset: PadPresetId) => void;
   padScene: GameplaySceneId;
   onPadSceneChange: (scene: GameplaySceneId) => void;
   padButtons: Record<PadButtonId, PadButtonConfig>;
@@ -49,11 +56,25 @@ interface AndroidLauncherPrototypeProps {
   onSelectPadButton: (id: PadButtonId) => void;
   padEditMode: boolean;
   onTogglePadEditMode: (enabled: boolean) => void;
+  onResetPadLayout: () => void;
   showHudZones: boolean;
   onToggleShowHudZones: () => void;
   showThumbArcs: boolean;
   showRightStick: boolean;
+  onToggleShowRightStick: () => void;
   padScale: number;
+  onPadScaleChange: (value: number) => void;
+  inGameSettingsOpen: boolean;
+  inGameSettingsTab: InGameSettingsTab;
+  onSetInGameSettingsOpen: (open: boolean, tab?: InGameSettingsTab) => void;
+  jk02Calibration: Jk02CalibrationSettings;
+  onUpdateJk02Calibration: <K extends keyof Jk02CalibrationSettings>(
+    key: K,
+    value: Jk02CalibrationSettings[K]
+  ) => void;
+  onResetJk02Calibration: () => void;
+  bgmActive: boolean;
+  onToggleLauncherBgm: () => void;
 }
 
 export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> = ({
@@ -65,6 +86,8 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
   soraImageUrl,
   onUploadSoraImage,
   onClearSoraImage,
+  padPresetId,
+  onSelectPadPreset,
   padScene,
   onPadSceneChange,
   padButtons,
@@ -73,11 +96,22 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
   onSelectPadButton,
   padEditMode,
   onTogglePadEditMode,
+  onResetPadLayout,
   showHudZones,
   onToggleShowHudZones,
   showThumbArcs,
   showRightStick,
+  onToggleShowRightStick,
   padScale,
+  onPadScaleChange,
+  inGameSettingsOpen,
+  inGameSettingsTab,
+  onSetInGameSettingsOpen,
+  jk02Calibration,
+  onUpdateJk02Calibration,
+  onResetJk02Calibration,
+  bgmActive,
+  onToggleLauncherBgm,
 }) => {
   const [launchSheetOpen, setLaunchSheetOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -118,7 +152,9 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
                 key={tab.id}
                 type="button"
                 onClick={() => {
+                  launcherAudio.playSelect();
                   setLaunchSheetOpen(false);
+                  onSetInGameSettingsOpen(false);
                   onScreenChange(tab.id);
                 }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
@@ -222,24 +258,47 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
                   <div className="flex items-center gap-2.5 min-w-0">
                     <CrownKeyholeEmblem size={26} className="shrink-0" />
                     <div className="font-display-kh text-sm font-semibold tracking-wider text-[#F4F6FC] truncate drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]">
-                      Final Mix PS2 Player
+                      Kingdom Hearts Final Mix
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    title="Load custom hero artwork"
-                    className="min-h-[36px] px-3 flex items-center gap-1.5 rounded-xl bg-[#0B1228]/80 border border-[#1B274D] text-[11px] font-medium text-[#E6B95C] hover:border-[#E6B95C]/60 transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{soraImageUrl ? 'Replace Hero' : 'Swap Hero'}</span>
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={onToggleLauncherBgm}
+                      title={settings.launcherBgmEnabled ? 'Matikan musik latar launcher' : 'Putar musik latar launcher'}
+                      className={`min-h-[36px] px-2.5 flex items-center gap-1.5 rounded-xl border text-[11px] font-medium transition-colors whitespace-nowrap ${
+                        settings.launcherBgmEnabled
+                          ? 'bg-[#0B1228]/85 border-[#E6B95C]/50 text-[#E6B95C]'
+                          : 'bg-[#0B1228]/75 border-[#1B274D] text-[#A3B0D4]'
+                      }`}
+                    >
+                      {settings.launcherBgmEnabled ? (
+                        <Volume2 className="w-3.5 h-3.5" />
+                      ) : (
+                        <VolumeX className="w-3.5 h-3.5" />
+                      )}
+                      <span>{settings.launcherBgmEnabled ? (bgmActive ? 'BGM On' : 'BGM') : 'Muted'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        launcherAudio.playSelect();
+                        fileInputRef.current?.click();
+                      }}
+                      title="Load custom hero artwork"
+                      className="min-h-[36px] px-3 flex items-center gap-1.5 rounded-xl bg-[#0B1228]/80 border border-[#1B274D] text-[11px] font-medium text-[#E6B95C] hover:border-[#E6B95C]/60 transition-colors whitespace-nowrap shrink-0"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{soraImageUrl ? 'Replace Hero' : 'Swap Hero'}</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Landscape 2-Column Stage: Left Sora Artwork | Right Controls */}
                 <div className="relative z-10 flex-1 grid grid-cols-12 gap-4 pl-8 pr-6 pb-4 pt-2 min-h-0 items-center">
-                  {/* Left Half: Clear Hero Stage (Full-bleed Sora shows through unobstructed; custom upload centers here) */}
-                  <div className="col-span-6 h-full flex items-center justify-center min-h-0">
+                  {/* Left Half: Clear Hero Stage + Bottom-Left Port Attribution & Disclaimer */}
+                  <div className="relative col-span-6 h-full flex items-center justify-center min-h-0">
                     {soraImageUrl && (
                       <div className="relative w-full h-full flex items-center justify-center">
                         <img
@@ -250,7 +309,10 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
                         />
                         <button
                           type="button"
-                          onClick={onClearSoraImage}
+                          onClick={() => {
+                            launcherAudio.playBack();
+                            onClearSoraImage();
+                          }}
                           className="absolute top-1 right-1 min-w-[32px] min-h-[32px] rounded-full bg-[#03060F]/80 border border-[#1B274D] flex items-center justify-center text-[#A3B0D4] hover:text-[#F4F6FC]"
                           title="Restore Sora artwork"
                         >
@@ -258,6 +320,16 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
                         </button>
                       </div>
                     )}
+
+                    {/* Bottom-Left Port Credit & Short Disclaimer */}
+                    <div className="absolute bottom-0 left-0 max-w-[260px] rounded-xl bg-[#03060F]/68 backdrop-blur-[2px] px-2.5 py-1.5 pointer-events-none">
+                      <div className="text-[11px] font-semibold text-[#E6B95C] tracking-wide drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
+                        port by Rchdjq
+                      </div>
+                      <p className="text-[9.5px] leading-snug text-[#F4F6FC]/78 drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
+                        Fan companion UI · Tidak menyertakan ISO atau BIOS PS2.
+                      </p>
+                    </div>
                   </div>
 
                   {/* Right Half: Natural Right-Thumb Controls */}
@@ -285,7 +357,10 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
                     {/* Prominent PLAY CTA (52dp+) */}
                     <button
                       type="button"
-                      onClick={() => setLaunchSheetOpen(true)}
+                      onClick={() => {
+                        launcherAudio.playConfirm();
+                        setLaunchSheetOpen(true);
+                      }}
                       className="w-full min-h-[52px] rounded-2xl bg-gradient-to-b from-[#F0CA74] to-[#C99335] text-[#03060F] font-display-kh text-base font-bold tracking-[0.14em] shadow-[0_8px_28px_rgba(230,185,92,0.34)] active:scale-[0.98] transition-transform flex items-center justify-center gap-2.5"
                     >
                       <Play className="w-4 h-4 fill-[#03060F]" />
@@ -295,7 +370,10 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
                     {/* Secondary Settings Button (46dp+) */}
                     <button
                       type="button"
-                      onClick={() => onScreenChange('settings')}
+                      onClick={() => {
+                        launcherAudio.playSelect();
+                        onScreenChange('settings');
+                      }}
                       className="w-full min-h-[46px] rounded-xl bg-[#0B1228]/95 border border-[#E6B95C]/30 text-[#F4F6FC] text-xs font-medium hover:border-[#E6B95C]/65 active:scale-[0.99] transition-all flex items-center justify-center gap-2"
                     >
                       <Settings className="w-4 h-4 text-[#E6B95C]" />
@@ -347,16 +425,20 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
                         <button
                           type="button"
                           onClick={() => {
+                            launcherAudio.playConfirm();
                             setLaunchSheetOpen(false);
                             onScreenChange('gameplay');
                           }}
                           className="w-full min-h-[42px] rounded-xl bg-[#E6B95C] text-[#03060F] text-xs font-bold tracking-wide"
                         >
-                          Tes Gameplay Pad
+                          Mulai Gameplay Pad
                         </button>
                         <button
                           type="button"
-                          onClick={() => setLaunchSheetOpen(false)}
+                          onClick={() => {
+                            launcherAudio.playBack();
+                            setLaunchSheetOpen(false);
+                          }}
                           className="w-full min-h-[42px] rounded-xl bg-[#060A18] border border-[#1B274D] text-[#F4F6FC] text-xs font-medium"
                         >
                           Tutup
@@ -385,7 +467,10 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
                 <div className="relative z-20 h-11 pl-7 pr-4 border-b border-[#1B274D] bg-[#060A18]/85 backdrop-blur-md flex items-center justify-between shrink-0">
                   <button
                     type="button"
-                    onClick={() => onScreenChange('launcher')}
+                    onClick={() => {
+                      launcherAudio.playBack();
+                      onScreenChange('launcher');
+                    }}
                     className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-[#F4F6FC] hover:bg-[#0B1228]"
                     aria-label="Back to Launcher"
                   >
@@ -396,7 +481,10 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
                   </h2>
                   <button
                     type="button"
-                    onClick={onResetSettings}
+                    onClick={() => {
+                      launcherAudio.playBack();
+                      onResetSettings();
+                    }}
                     className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-[#A3B0D4] hover:text-[#E6B95C]"
                     title="Reset to defaults"
                     aria-label="Reset settings"
@@ -461,6 +549,7 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
                             onChange={(e) => onUpdateSettings('externalControllerDevice', e.target.value)}
                             className="w-full min-h-[36px] rounded-lg bg-[#060A18] border border-[#1B274D] px-2.5 text-[11px] text-[#F4F6FC] focus:outline-none focus:border-[#E6B95C]"
                           >
+                            <option value="JK02 Telescopic Gamepad (HID)">JK02 Telescopic Gamepad (HID)</option>
                             <option value="Bluetooth Gamepad (Port 1)">Bluetooth Gamepad (Port 1)</option>
                             <option value="USB / Telescopic Controller">USB / Telescopic Controller</option>
                             <option value="No External Controller">No External Controller</option>
@@ -478,7 +567,10 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
                               <button
                                 key={opt.id}
                                 type="button"
-                                onClick={() => onUpdateSettings('controllerMappingProfile', opt.id)}
+                                onClick={() => {
+                                  launcherAudio.playSelect();
+                                  onUpdateSettings('controllerMappingProfile', opt.id);
+                                }}
                                 className={`px-2 py-1 rounded-md font-medium ${
                                   settings.controllerMappingProfile === opt.id
                                     ? 'bg-[#E6B95C] text-[#03060F]'
@@ -490,6 +582,18 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
                             ))}
                           </div>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            launcherAudio.playSelect();
+                            onScreenChange('gameplay');
+                            onSetInGameSettingsOpen(true, 'calibration');
+                          }}
+                          className="w-full min-h-[42px] px-3.5 py-2 flex items-center justify-between text-left hover:bg-[#101936] transition-colors"
+                        >
+                          <span className="text-xs font-medium text-[#E6B95C]">Kalibrasi Gamepad JK02</span>
+                          <ChevronRight className="w-4 h-4 text-[#E6B95C]" />
+                        </button>
                       </div>
                     </section>
 
@@ -527,7 +631,10 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
                               <button
                                 key={scale}
                                 type="button"
-                                onClick={() => onUpdateSettings('resolutionScale', scale)}
+                                onClick={() => {
+                                  launcherAudio.playSelect();
+                                  onUpdateSettings('resolutionScale', scale);
+                                }}
                                 className={`px-2 py-1 rounded-md font-semibold ${
                                   settings.resolutionScale === scale
                                     ? 'bg-[#E6B95C] text-[#03060F]'
@@ -551,7 +658,10 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
                               <button
                                 key={api.id}
                                 type="button"
-                                onClick={() => onUpdateSettings('rendererBackend', api.id)}
+                                onClick={() => {
+                                  launcherAudio.playSelect();
+                                  onUpdateSettings('rendererBackend', api.id);
+                                }}
                                 className={`px-2 py-1 rounded-md font-medium ${
                                   settings.rendererBackend === api.id
                                     ? 'bg-[#E6B95C] text-[#03060F]'
@@ -564,6 +674,34 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
                           </div>
                         </div>
                         <div className="min-h-[44px] px-3.5 py-2 flex items-center justify-between gap-2">
+                          <div className="text-xs font-medium text-[#F4F6FC]">Resolution Buffer</div>
+                          <div className="flex bg-[#060A18] p-0.5 rounded-lg border border-[#1B274D] text-[10px]">
+                            {(
+                              [
+                                { id: 'standard', label: 'Std' },
+                                { id: 'double-buffer', label: 'Double' },
+                                { id: 'fast-ee', label: 'Fast' },
+                              ] as const
+                            ).map((buf) => (
+                              <button
+                                key={buf.id}
+                                type="button"
+                                onClick={() => {
+                                  launcherAudio.playSelect();
+                                  onUpdateSettings('resolutionBufferMode', buf.id);
+                                }}
+                                className={`px-2 py-1 rounded-md font-medium ${
+                                  settings.resolutionBufferMode === buf.id
+                                    ? 'bg-[#E6B95C] text-[#03060F]'
+                                    : 'text-[#A3B0D4]'
+                                }`}
+                              >
+                                {buf.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="min-h-[44px] px-3.5 py-2 flex items-center justify-between gap-2">
                           <div className="text-xs font-medium text-[#F4F6FC]">Aspect & Frame Limit</div>
                           <div className="flex items-center gap-2">
                             <div className="flex bg-[#060A18] p-0.5 rounded-lg border border-[#1B274D] text-[10px] font-mono-kh">
@@ -571,7 +709,10 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
                                 <button
                                   key={ratio}
                                   type="button"
-                                  onClick={() => onUpdateSettings('aspectRatio', ratio)}
+                                  onClick={() => {
+                                    launcherAudio.playSelect();
+                                    onUpdateSettings('aspectRatio', ratio);
+                                  }}
                                   className={`px-2 py-1 rounded-md font-medium ${
                                     settings.aspectRatio === ratio
                                       ? 'bg-[#E6B95C] text-[#03060F]'
@@ -586,7 +727,10 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
                               type="checkbox"
                               title="Frame Limiter"
                               checked={settings.frameLimiter}
-                              onChange={(e) => onUpdateSettings('frameLimiter', e.target.checked)}
+                              onChange={(e) => {
+                                launcherAudio.playToggle();
+                                onUpdateSettings('frameLimiter', e.target.checked);
+                              }}
                               className="w-4 h-4 accent-[#E6B95C] rounded cursor-pointer"
                             />
                           </div>
@@ -597,15 +741,42 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
                     <section className="space-y-1">
                       <div className="flex items-center gap-2 px-1 text-[11px] font-semibold text-[#E6B95C]">
                         <Volume2 className="w-3.5 h-3.5" />
-                        <span>Audio Settings</span>
+                        <span>Audio & Launcher Sound</span>
                       </div>
                       <div className="rounded-xl bg-[#0B1228]/90 border border-[#1B274D] divide-y divide-[#1B274D]">
-                        <label className="min-h-[44px] px-3.5 py-2 flex items-center justify-between gap-2 cursor-pointer">
+                        <label className="min-h-[42px] px-3.5 py-2 flex items-center justify-between gap-2 cursor-pointer">
+                          <span className="text-xs font-medium text-[#F4F6FC]">Musik Latar Launcher (BGM)</span>
+                          <input
+                            type="checkbox"
+                            checked={settings.launcherBgmEnabled}
+                            onChange={(e) => {
+                              launcherAudio.playToggle();
+                              onUpdateSettings('launcherBgmEnabled', e.target.checked);
+                            }}
+                            className="w-4 h-4 accent-[#E6B95C] rounded cursor-pointer"
+                          />
+                        </label>
+                        <label className="min-h-[42px] px-3.5 py-2 flex items-center justify-between gap-2 cursor-pointer">
+                          <span className="text-xs font-medium text-[#F4F6FC]">Efek Suara Menu (SFX)</span>
+                          <input
+                            type="checkbox"
+                            checked={settings.uiSfxEnabled}
+                            onChange={(e) => {
+                              onUpdateSettings('uiSfxEnabled', e.target.checked);
+                              if (e.target.checked) launcherAudio.playConfirm();
+                            }}
+                            className="w-4 h-4 accent-[#E6B95C] rounded cursor-pointer"
+                          />
+                        </label>
+                        <label className="min-h-[42px] px-3.5 py-2 flex items-center justify-between gap-2 cursor-pointer">
                           <span className="text-xs font-medium text-[#F4F6FC]">Enable Audio Output</span>
                           <input
                             type="checkbox"
                             checked={settings.audioEnabled}
-                            onChange={(e) => onUpdateSettings('audioEnabled', e.target.checked)}
+                            onChange={(e) => {
+                              launcherAudio.playToggle();
+                              onUpdateSettings('audioEnabled', e.target.checked);
+                            }}
                             className="w-4 h-4 accent-[#E6B95C] rounded cursor-pointer"
                           />
                         </label>
@@ -694,10 +865,10 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
                       <CrownKeyholeEmblem size={48} />
                     </div>
                     <h3 className="font-display-kh text-sm font-bold text-[#F4F6FC] tracking-wide">
-                      Final Mix PS2 Player
+                      Kingdom Hearts Final Mix
                     </h3>
                     <p className="text-[11px] text-[#A3B0D4]">
-                      Dedicated Companion Launcher · Kingdom Hearts Final Mix (PS2)
+                      port by Rchdjq · Companion Launcher (PS2)
                     </p>
                     <p className="text-[10px] font-mono-kh text-[#E6B95C]">
                       Android Landscape Concept · Play! Engine
@@ -718,7 +889,7 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
                     <div className="rounded-xl bg-[#0B1228]/90 border border-[#1B274D] p-3.5 space-y-1">
                       <div className="text-xs font-semibold text-[#F4F6FC]">Content & Copyright Notice</div>
                       <p className="text-[11px] text-[#A3B0D4] leading-relaxed">
-                        Original launcher identity distinct from official Kingdom Hearts branding. No copyrighted game ISOs, BIOS files, or Square Enix / Disney illustrations are bundled.
+                        Original launcher identity distinct from official branding. No copyrighted game ISOs, BIOS files, or Square Enix / Disney illustrations are bundled.
                       </p>
                     </div>
                   </div>
@@ -727,25 +898,57 @@ export const AndroidLauncherPrototype: React.FC<AndroidLauncherPrototypeProps> =
             )}
 
             {/* =========================================================
-                SCREEN 4: INTERACTIVE GAMEPLAY VIRTUAL PAD OVERLAY
+                SCREEN 4: INTERACTIVE GAMEPLAY VIRTUAL PAD + IN-GAME SETTINGS
             ========================================================= */}
             {screen === 'gameplay' && (
-              <GameplayControllerOverlay
-                sceneId={padScene}
-                onSceneChange={onPadSceneChange}
-                buttons={padButtons}
-                onMoveButton={onMovePadButton}
-                selectedButtonId={selectedPadButtonId}
-                onSelectButton={onSelectPadButton}
-                editMode={padEditMode}
-                onToggleEditMode={onTogglePadEditMode}
-                showHudZones={showHudZones}
-                onToggleShowHudZones={onToggleShowHudZones}
-                showThumbArcs={showThumbArcs}
-                showRightStick={showRightStick}
-                opacity={settings.virtualPadOpacity}
-                scale={padScale}
-              />
+              <div className="relative flex-1 flex flex-col overflow-hidden">
+                <GameplayControllerOverlay
+                  sceneId={padScene}
+                  onSceneChange={onPadSceneChange}
+                  buttons={padButtons}
+                  onMoveButton={onMovePadButton}
+                  selectedButtonId={selectedPadButtonId}
+                  onSelectButton={onSelectPadButton}
+                  editMode={padEditMode}
+                  onToggleEditMode={onTogglePadEditMode}
+                  showHudZones={showHudZones}
+                  onToggleShowHudZones={onToggleShowHudZones}
+                  showThumbArcs={showThumbArcs}
+                  showRightStick={showRightStick}
+                  virtualPadEnabled={settings.virtualPadEnabled}
+                  opacity={settings.virtualPadOpacity}
+                  scale={padScale}
+                  aspectRatio={settings.aspectRatio}
+                  rendererBackend={settings.rendererBackend}
+                  resolutionScale={settings.resolutionScale}
+                  onOpenInGameSettings={() => onSetInGameSettingsOpen(true)}
+                />
+
+                {inGameSettingsOpen && (
+                  <InGameSettingsModal
+                    initialTab={inGameSettingsTab}
+                    onClose={() => onSetInGameSettingsOpen(false)}
+                    settings={settings}
+                    onUpdateSettings={onUpdateSettings}
+                    padPresetId={padPresetId}
+                    onSelectPadPreset={onSelectPadPreset}
+                    padScale={padScale}
+                    onPadScaleChange={onPadScaleChange}
+                    showRightStick={showRightStick}
+                    onToggleShowRightStick={onToggleShowRightStick}
+                    showHudZones={showHudZones}
+                    onToggleShowHudZones={onToggleShowHudZones}
+                    onStartEditPadLayout={() => {
+                      onSetInGameSettingsOpen(false);
+                      onTogglePadEditMode(true);
+                    }}
+                    onResetPadLayout={onResetPadLayout}
+                    jk02Calibration={jk02Calibration}
+                    onUpdateJk02Calibration={onUpdateJk02Calibration}
+                    onResetJk02Calibration={onResetJk02Calibration}
+                  />
+                )}
+              </div>
             )}
 
             {/* Android Bottom Landscape Gesture Bar */}

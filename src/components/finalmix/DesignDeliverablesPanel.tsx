@@ -3,6 +3,7 @@ import {
   Check,
   Code,
   Copy,
+  Crosshair,
   Download,
   Eye,
   Gamepad2,
@@ -22,16 +23,20 @@ import {
 import { AndroidScreen } from './AndroidLauncherPrototype';
 import { CrownKeyholeEmblem } from './CrownKeyholeEmblem';
 import { GameplayControlsPanel } from './GameplayControlsPanel';
+import { Jk02CalibrationView } from './Jk02CalibrationView';
+import { Jk02CalibrationSettings } from '../../data/jk02Calibration';
 import {
   GameplaySceneId,
   PadButtonConfig,
   PadButtonId,
   PadPresetId,
 } from '../../data/virtualPadLayouts';
+import { launcherAudio } from '../../utils/launcherAudio';
 
 export type DeliverableSection =
   | 'launcher'
   | 'controls'
+  | 'calibration'
   | 'settings'
   | 'about'
   | 'icon'
@@ -66,6 +71,12 @@ interface DesignDeliverablesPanelProps {
   onPadOpacityChange: (value: number) => void;
   padScale: number;
   onPadScaleChange: (value: number) => void;
+  jk02Calibration: Jk02CalibrationSettings;
+  onUpdateJk02Calibration: <K extends keyof Jk02CalibrationSettings>(
+    key: K,
+    value: Jk02CalibrationSettings[K]
+  ) => void;
+  onResetJk02Calibration: () => void;
 }
 
 export const DesignDeliverablesPanel: React.FC<DesignDeliverablesPanelProps> = ({
@@ -96,6 +107,9 @@ export const DesignDeliverablesPanel: React.FC<DesignDeliverablesPanelProps> = (
   onPadOpacityChange,
   padScale,
   onPadScaleChange,
+  jk02Calibration,
+  onUpdateJk02Calibration,
+  onResetJk02Calibration,
 }) => {
   const [copiedXml, setCopiedXml] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -159,11 +173,12 @@ export const DesignDeliverablesPanel: React.FC<DesignDeliverablesPanelProps> = (
   const deliverableTabs: { id: DeliverableSection; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'launcher', label: '1. Main Launcher', icon: Smartphone },
     { id: 'controls', label: '2. Gameplay Controls', icon: Gamepad2 },
-    { id: 'settings', label: '3. Settings Screen', icon: Sliders },
-    { id: 'about', label: '4. About & License', icon: ShieldCheck },
-    { id: 'icon', label: '5. App Icon', icon: Layers },
-    { id: 'backgrounds', label: '6. Backgrounds', icon: ImageIcon },
-    { id: 'specs', label: '7. Android Specs', icon: Code },
+    { id: 'calibration', label: '3. Kalibrasi JK02', icon: Crosshair },
+    { id: 'settings', label: '4. Settings Screen', icon: Sliders },
+    { id: 'about', label: '5. About & License', icon: ShieldCheck },
+    { id: 'icon', label: '6. App Icon', icon: Layers },
+    { id: 'backgrounds', label: '7. Backgrounds', icon: ImageIcon },
+    { id: 'specs', label: '8. Android Specs', icon: Code },
   ];
 
   return (
@@ -188,11 +203,11 @@ export const DesignDeliverablesPanel: React.FC<DesignDeliverablesPanelProps> = (
               Visual Design System & Deliverables
             </p>
             <h2 className="font-display-kh text-xl font-semibold text-[#F4F6FC] tracking-wide">
-              Final Mix PS2 Player Architecture
+              Kingdom Hearts Final Mix Architecture
             </h2>
           </div>
           <div className="text-xs text-[#A3B0D4]">
-            Kingdom Hearts Final Mix (PS2) · Play! Engine UI
+            port by Rchdjq · Play! Engine UI
           </div>
         </div>
 
@@ -205,6 +220,7 @@ export const DesignDeliverablesPanel: React.FC<DesignDeliverablesPanelProps> = (
                 key={tab.id}
                 type="button"
                 onClick={() => {
+                  launcherAudio.playSelect();
                   onSelectSection(tab.id);
                   if (tab.id === 'launcher' || tab.id === 'settings' || tab.id === 'about') {
                     onFocusPhoneScreen(tab.id);
@@ -342,7 +358,28 @@ export const DesignDeliverablesPanel: React.FC<DesignDeliverablesPanelProps> = (
         )}
 
         {/* =========================================================
-            DELIVERABLE 3: SETTINGS SCREEN DESIGN
+            DELIVERABLE 3: JK02 GAMEPAD CALIBRATION STUDIO
+        ========================================================= */}
+        {activeSection === 'calibration' && (
+          <div className="space-y-4">
+            <div>
+              <h3 className="font-display-kh text-lg font-semibold text-[#F4F6FC]">
+                Kalibrasi Gamepad JK02 Telescopic
+              </h3>
+              <p className="text-sm text-[#A3B0D4] mt-1 leading-relaxed max-w-2xl">
+                Sprite gamepad JK02 yang dipotong bersih dari file artifact tersimpan. Ketuk tombol pada gambar JK02 atau gerakkan kontroler Bluetooth/USB untuk melihat respons langsung serta mengatur deadzone analog.
+              </p>
+            </div>
+            <Jk02CalibrationView
+              calibration={jk02Calibration}
+              onUpdateCalibration={onUpdateJk02Calibration}
+              onResetCalibration={onResetJk02Calibration}
+            />
+          </div>
+        )}
+
+        {/* =========================================================
+            DELIVERABLE 4: SETTINGS SCREEN DESIGN
         ========================================================= */}
         {activeSection === 'settings' && (
           <div className="space-y-5">

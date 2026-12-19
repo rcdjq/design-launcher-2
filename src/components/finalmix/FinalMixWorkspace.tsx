@@ -4,6 +4,10 @@ import {
   VerifiedPlaySettings,
 } from '../../data/finalMixDesignSystem';
 import {
+  DEFAULT_JK02_CALIBRATION,
+  Jk02CalibrationSettings,
+} from '../../data/jk02Calibration';
+import {
   clonePresetButtons,
   GameplaySceneId,
   PAD_PRESETS,
@@ -11,10 +15,12 @@ import {
   PadButtonId,
   PadPresetId,
 } from '../../data/virtualPadLayouts';
+import { launcherAudio } from '../../utils/launcherAudio';
 import {
   AndroidLauncherPrototype,
   AndroidScreen,
 } from './AndroidLauncherPrototype';
+import { InGameSettingsTab } from './InGameSettingsModal';
 import {
   DeliverableSection,
   DesignDeliverablesPanel,
@@ -22,6 +28,7 @@ import {
 
 const STORAGE_KEY = 'fm_ps2_launcher_prefs_v1';
 const PAD_STORAGE_KEY = 'fm_ps2_virtualpad_layout_v1';
+const JK02_STORAGE_KEY = 'fm_ps2_jk02_calibration_v1';
 
 interface SavedPadState {
   presetId: PadPresetId;
@@ -38,8 +45,8 @@ const getDefaultPadState = (): SavedPadState => ({
 });
 
 export const FinalMixWorkspace: React.FC = () => {
-  const [phoneScreen, setPhoneScreen] = useState<AndroidScreen>('gameplay');
-  const [deliverableSection, setDeliverableSection] = useState<DeliverableSection>('controls');
+  const [phoneScreen, setPhoneScreen] = useState<AndroidScreen>('launcher');
+  const [deliverableSection, setDeliverableSection] = useState<DeliverableSection>('launcher');
   const [soraImageUrl, setSoraImageUrl] = useState<string | null>(null);
 
   const [padScene, setPadScene] = useState<GameplaySceneId>('limit-form');
@@ -47,6 +54,9 @@ export const FinalMixWorkspace: React.FC = () => {
   const [padEditMode, setPadEditMode] = useState(false);
   const [showHudZones, setShowHudZones] = useState(true);
   const [showThumbArcs, setShowThumbArcs] = useState(false);
+  const [inGameSettingsOpen, setInGameSettingsOpen] = useState(false);
+  const [inGameSettingsTab, setInGameSettingsTab] = useState<InGameSettingsTab>('virtualpad');
+  const [bgmActive, setBgmActive] = useState(false);
 
   const [settings, setSettings] = useState<VerifiedPlaySettings>(() => {
     try {
@@ -83,6 +93,18 @@ export const FinalMixWorkspace: React.FC = () => {
     return getDefaultPadState();
   });
 
+  const [jk02Calibration, setJk02Calibration] = useState<Jk02CalibrationSettings>(() => {
+    try {
+      const raw = localStorage.getItem(JK02_STORAGE_KEY);
+      if (raw) {
+        return { ...DEFAULT_JK02_CALIBRATION, ...JSON.parse(raw) };
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return DEFAULT_JK02_CALIBRATION;
+  });
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
@@ -99,6 +121,50 @@ export const FinalMixWorkspace: React.FC = () => {
     }
   }, [padState]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(JK02_STORAGE_KEY, JSON.stringify(jk02Calibration));
+    } catch {
+      // ignore storage errors
+    }
+  }, [jk02Calibration]);
+
+  // Sync Web Audio Launcher BGM & UI SFX state
+  useEffect(() => {
+    launcherAudio.setSfxEnabled(settings.uiSfxEnabled);
+    const shouldPlayBgm = phoneScreen === 'launcher' && settings.launcherBgmEnabled;
+    launcherAudio.setLauncherBgm(shouldPlayBgm);
+    setBgmActive(shouldPlayBgm && launcherAudio.isRunning());
+  }, [phoneScreen, settings.launcherBgmEnabled, settings.uiSfxEnabled]);
+
+  // Unlock AudioContext automatically on the user's first gesture
+  useEffect(() => {
+    const unlockOnGesture = () => {
+      void launcherAudio.unlock().then((ok) => {
+        if (ok) {
+          setBgmActive(phoneScreen === 'launcher' && settings.launcherBgmEnabled && launcherAudio.isRunning());
+        }
+      });
+    };
+    window.addEventListener('pointerdown', unlockOnGesture, { passive: true });
+    window.addEventListener('keydown', unlockOnGesture, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlockOnGesture);
+      window.removeEventListener('keydown', unlockOnGesture);
+    };
+  }, [phoneScreen, settings.launcherBgmEnabled]);
+
+  const handleToggleLauncherBgm = () => {
+    const next = !settings.launcherBgmEnabled;
+    setSettings((prev) => ({ ...prev, launcherBgmEnabled: next }));
+    void launcherAudio.unlock().then(() => {
+      launcherAudio.setLauncherBgm(next && phoneScreen === 'launcher');
+      setBgmActive(next && phoneScreen === 'launcher' && launcherAudio.isRunning());
+    });
+    if (next) launcherAudio.playConfirm();
+    else launcherAudio.playBack();
+  };
+
   const handleUpdateSettings = <K extends keyof VerifiedPlaySettings>(
     key: K,
     value: VerifiedPlaySettings[K]
@@ -108,6 +174,17 @@ export const FinalMixWorkspace: React.FC = () => {
 
   const handleResetSettings = () => {
     setSettings(DEFAULT_PLAY_SETTINGS);
+  };
+
+  const handleUpdateJk02Calibration = <K extends keyof Jk02CalibrationSettings>(
+    key: K,
+    value: Jk02CalibrationSettings[K]
+  ) => {
+    setJk02Calibration((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleResetJk02Calibration = () => {
+    setJk02Calibration(DEFAULT_JK02_CALIBRATION);
   };
 
   const handleSelectPadPreset = (presetId: PadPresetId) => {
@@ -179,6 +256,8 @@ export const FinalMixWorkspace: React.FC = () => {
           soraImageUrl={soraImageUrl}
           onUploadSoraImage={handleUploadSoraImage}
           onClearSoraImage={handleClearSoraImage}
+          padPresetId={padState.presetId}
+          onSelectPadPreset={handleSelectPadPreset}
           padScene={padScene}
           onPadSceneChange={setPadScene}
           padButtons={padState.buttons}
@@ -187,14 +266,31 @@ export const FinalMixWorkspace: React.FC = () => {
           onSelectPadButton={setSelectedPadButtonId}
           padEditMode={padEditMode}
           onTogglePadEditMode={setPadEditMode}
+          onResetPadLayout={handleResetPadLayout}
           showHudZones={showHudZones}
           onToggleShowHudZones={() => setShowHudZones((v) => !v)}
           showThumbArcs={showThumbArcs}
           showRightStick={padState.showRightStick}
+          onToggleShowRightStick={() =>
+            setPadState((prev) => ({ ...prev, showRightStick: !prev.showRightStick }))
+          }
           padScale={padState.scale}
+          onPadScaleChange={(v) => setPadState((prev) => ({ ...prev, scale: v }))}
+          inGameSettingsOpen={inGameSettingsOpen}
+          inGameSettingsTab={inGameSettingsTab}
+          onSetInGameSettingsOpen={(open, tab) => {
+            if (tab) setInGameSettingsTab(tab);
+            else if (open) setInGameSettingsTab('virtualpad');
+            setInGameSettingsOpen(open);
+          }}
+          jk02Calibration={jk02Calibration}
+          onUpdateJk02Calibration={handleUpdateJk02Calibration}
+          onResetJk02Calibration={handleResetJk02Calibration}
+          bgmActive={bgmActive}
+          onToggleLauncherBgm={handleToggleLauncherBgm}
         />
 
-        {/* Bottom Section: Deliverables & Interactive Pad Customizer */}
+        {/* Bottom Section: Deliverables, Pad Customizer & JK02 Calibration Studio */}
         <DesignDeliverablesPanel
           activeSection={deliverableSection}
           onSelectSection={setDeliverableSection}
@@ -225,6 +321,9 @@ export const FinalMixWorkspace: React.FC = () => {
           onPadOpacityChange={(v) => handleUpdateSettings('virtualPadOpacity', v)}
           padScale={padState.scale}
           onPadScaleChange={(v) => setPadState((prev) => ({ ...prev, scale: v }))}
+          jk02Calibration={jk02Calibration}
+          onUpdateJk02Calibration={handleUpdateJk02Calibration}
+          onResetJk02Calibration={handleResetJk02Calibration}
         />
       </div>
     </div>

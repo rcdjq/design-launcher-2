@@ -14,21 +14,27 @@ export interface VerifiedPlaySettings {
   rendererBackend: 'vulkan' | 'opengl';
   aspectRatio: '4:3' | '16:9';
   frameLimiter: boolean;
+  resolutionBufferMode: 'standard' | 'double-buffer' | 'fast-ee';
   audioEnabled: boolean;
   audioSyncMode: 'balanced' | 'low-latency';
+  launcherBgmEnabled: boolean;
+  uiSfxEnabled: boolean;
 }
 
 export const DEFAULT_PLAY_SETTINGS: VerifiedPlaySettings = {
   virtualPadEnabled: true,
   virtualPadOpacity: 70,
-  externalControllerDevice: 'Bluetooth Gamepad (Port 1)',
+  externalControllerDevice: 'JK02 Telescopic Gamepad (HID)',
   controllerMappingProfile: 'standard-ps2',
   resolutionScale: 2,
   rendererBackend: 'vulkan',
   aspectRatio: '4:3',
   frameLimiter: true,
+  resolutionBufferMode: 'double-buffer',
   audioEnabled: true,
   audioSyncMode: 'balanced',
+  launcherBgmEnabled: true,
+  uiSfxEnabled: true,
 };
 
 export const FINAL_MIX_COLORS = [
