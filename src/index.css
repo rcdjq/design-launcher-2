@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+@layer base {
+  .font-display-kh {
+    font-family: "Cinzel", Georgia, serif;
+  }
+
+  .font-sans-kh {
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  }
+
+  .font-mono-kh {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes starFloat {
+  0%, 100% {
+    opacity: 0.35;
+    transform: translateY(0px) scale(0.95);
+  }
+  50% {
+    opacity: 0.95;
+    transform: translateY(-5px) scale(1.15);
+  }
+}
+
+@keyframes heroDrift {
+  0%, 100% {
+    transform: scale(1.02) translate3d(0px, 0px, 0px);
+  }
+  50% {
+    transform: scale(1.055) translate3d(0px, -4px, 0px);
+  }
+}
+
+@keyframes auraPulse {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes moteRise {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.8);
+  }
+  30% {
+    opacity: 0.85;
+  }
+  75% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-28px) scale(1.1);
+  }
+}
+
+.animate-star-float {
+  animation: starFloat 5.5s ease-in-out infinite;
+}
+
+.animate-hero-drift {
+  animation: heroDrift 10s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-aura-pulse {
+  animation: auraPulse 6s ease-in-out infinite;
+}
+
+.animate-mote-rise {
+  animation: moteRise 6.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-star-float,
+  .animate-hero-drift,
+  .animate-aura-pulse,
+  .animate-mote-rise {
+    animation: none;
+  }
+}

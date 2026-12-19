@@ -1,0 +1,8 @@
+{
+  "name": "kingdomhearts design ui",
+  "description": "design ui untuk launcher kingdom hearts",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
