@@ -1,0 +1,10 @@
+[06:05:35.075] |I| [initialize_session]: Vita3K v0.2.1 1-2810112-rcdjq/main
+[06:05:35.075] |I| [initialize_session]: OS: Android 16 (API 36)
+[06:05:35.075] |I| [initialize_session]: Device: Xiaomi 24069PC21G
+[06:05:35.078] |I| [initialize_session]: CPU: QTI SM8635 | 8 Threads | 3.01 GHz | NEON
+[06:05:35.078] |I| [initialize_session]: Available ram memory: 7293 MiB
+[06:05:35.108] |I| [init_config]: log-level: trace
+[06:05:35.125] |I| [init]: Base path: 
+[06:05:35.125] |I| [init]: VitaFS path: /storage/emulated/0/Android/data/org.vita3k.emulator.debug/files/vita
+[06:05:35.237] |I| [export_library_init_taihen]: taiHEN: HLE module initialized
+[06:05:35.341] |I| [Java_org_vita3k_emulator_NativeLib_init]: Vita3K Android initialised.
